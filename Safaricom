@@ -1,0 +1,122 @@
+# =========================
+# INVENTORY
+# =========================
+
+inventory = (
+    df1.groupby(
+        [
+            'Nokia Item No.',
+            'Customer Item Code',
+            'Sub-Inventory',
+            'Item Description'
+        ],
+        as_index=False
+    )['Mannual BOQ QTY']
+    .sum()
+    .rename(columns={
+        'Mannual BOQ QTY': 'Inventory Qty',
+        'Item Description': 'Description'
+    })
+)
+
+
+# =========================
+# SMR
+# =========================
+
+smr = (
+    df2.groupby(
+        [
+            'Nokia Item No.',
+            'Customer Item Code',
+            'Sub-Inventory',
+            'Description'
+        ],
+        as_index=False
+    )['Mannual BOQ QTY']
+    .sum()
+    .rename(columns={
+        'Mannual BOQ QTY': 'SMR Qty'
+    })
+)
+
+
+# =========================
+# MERGE INVENTORY + SMR
+# =========================
+
+final_result = inventory.merge(
+    smr,
+    on=[
+        'Nokia Item No.',
+        'Customer Item Code',
+        'Sub-Inventory'
+    ],
+    how='outer',
+    suffixes=('_Inventory', '_SMR')
+)
+
+
+# =========================
+# QUANTITY
+# =========================
+
+final_result['Inventory Qty'] = (
+    final_result['Inventory Qty'].fillna(0)
+)
+
+final_result['SMR Qty'] = (
+    final_result['SMR Qty'].fillna(0)
+)
+
+
+# =========================
+# DESCRIPTION
+# =========================
+
+final_result['Description'] = (
+    final_result['Description_Inventory']
+    .combine_first(final_result['Description_SMR'])
+)
+
+
+# =========================
+# DIFFERENCE
+# =========================
+
+final_result['Difference'] = (
+    final_result['Inventory Qty']
+    - final_result['SMR Qty']
+)
+
+
+# =========================
+# STATUS
+# =========================
+
+final_result['Status'] = final_result['Difference'].apply(
+    lambda x:
+        'Matched' if x == 0
+        else 'Inventory Excess' if x > 0
+        else 'SMR Excess'
+)
+
+
+# =========================
+# FINAL COLUMNS
+# =========================
+
+final_result = final_result[
+    [
+        'Nokia Item No.',
+        'Customer Item Code',
+        'Description',
+        'Sub-Inventory',
+        'Inventory Qty',
+        'SMR Qty',
+        'Difference',
+        'Status'
+    ]
+]
+
+final_result
